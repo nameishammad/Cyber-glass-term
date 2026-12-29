@@ -1,0 +1,240 @@
+/* ============================================================
+   NEXUS MONITOR — NEO-GLASS CYBER SECURITY THEME (GTK3)
+   Frosted glass panels + neon cyan/purple glow over a dark
+   gradient-mesh background. GTK3 has no real backdrop-blur,
+   so the glass effect is built from layered translucency,
+   soft borders and glow shadows instead.
+   ============================================================ */
+
+@define-color bg-deep        #05060c;
+@define-color glass-fill     rgba(255, 255, 255, 0.045);
+@define-color glass-fill-2   rgba(255, 255, 255, 0.07);
+@define-color glass-border   rgba(255, 255, 255, 0.10);
+@define-color glass-border-hi rgba(255, 255, 255, 0.22);
+
+@define-color neon-cyan      #22e5ff;
+@define-color neon-cyan-dim  #0e7d92;
+@define-color neon-purple    #a855f7;
+@define-color neon-purple-dim #5b2f8c;
+@define-color neon-green     #39ff9c;
+@define-color danger-red     #ff3d6a;
+
+* {
+    font-family: "Fira Code", "JetBrains Mono", "Hack", "DejaVu Sans Mono", monospace;
+}
+
+/* ---------------- window / background ---------------- */
+.cyber-window {
+    background-color: @bg-deep;
+    background-image:
+        radial-gradient(circle at 12% 8%,  rgba(34, 229, 255, 0.16) 0%, transparent 42%),
+        radial-gradient(circle at 88% 18%, rgba(168, 85, 247, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 30% 95%, rgba(57, 255, 156, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 75% 85%, rgba(34, 229, 255, 0.10) 0%, transparent 40%);
+    color: #d9fbff;
+}
+
+/* ---------------- generic glass panel ---------------- */
+.glass-panel {
+    background-color: @glass-fill;
+    border: 1px solid @glass-border;
+    border-radius: 18px;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.10),
+        0 8px 24px rgba(0, 0, 0, 0.45),
+        0 0 0 1px rgba(34, 229, 255, 0.04);
+}
+
+.glass-header {
+    border-color: rgba(34, 229, 255, 0.18);
+}
+
+.glass-chip {
+    background-color: @glass-fill-2;
+    border: 1px solid @glass-border;
+    border-radius: 14px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.glass-chip-title {
+    color: rgba(217, 251, 255, 0.55);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.glass-live-dot {
+    color: @neon-green;
+    font-size: 14px;
+    text-shadow: 0 0 8px @neon-green, 0 0 16px @neon-green;
+}
+
+/* ---------------- header text ---------------- */
+.cyber-title {
+    color: #eafcff;
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: 5px;
+    text-shadow: 0 0 10px rgba(34, 229, 255, 0.55), 0 0 24px rgba(34, 229, 255, 0.25);
+}
+
+.cyber-subtitle {
+    color: rgba(217, 251, 255, 0.55);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+}
+
+.cyber-prompt {
+    color: @neon-cyan;
+    font-weight: bold;
+    opacity: 0.85;
+}
+
+.cyber-stat-label {
+    color: rgba(217, 251, 255, 0.6);
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+.cyber-clock {
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-shadow: 0 0 10px rgba(34, 229, 255, 0.6);
+}
+
+/* ---------------- progress bars (cpu / mem) ---------------- */
+.cyber-bar,
+.cyber-bar trough {
+    min-height: 20px;
+    background-color: rgba(0, 0, 0, 0.35);
+    border: 1px solid @glass-border;
+    border-radius: 8px;
+}
+
+.cyber-bar.bar-cyan progress {
+    background-image: linear-gradient(90deg, @neon-cyan-dim, @neon-cyan);
+    box-shadow: 0 0 10px rgba(34, 229, 255, 0.8);
+    border-radius: 8px;
+}
+
+.cyber-bar.bar-purple progress {
+    background-image: linear-gradient(90deg, @neon-purple-dim, @neon-purple);
+    box-shadow: 0 0 10px rgba(168, 85, 247, 0.8);
+    border-radius: 8px;
+}
+
+.cyber-bar text,
+.cyber-bar {
+    color: #f3fbff;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+/* ---------------- search entry ---------------- */
+.cyber-entry {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: #eafcff;
+    border: 1px solid @glass-border;
+    border-radius: 10px;
+    caret-color: @neon-cyan;
+}
+
+.cyber-entry:focus {
+    border-color: rgba(34, 229, 255, 0.55);
+    box-shadow: 0 0 10px rgba(34, 229, 255, 0.35);
+}
+
+/* ---------------- buttons ---------------- */
+.cyber-danger-btn {
+    background-color: rgba(255, 61, 106, 0.10);
+    color: @danger-red;
+    border: 1px solid rgba(255, 61, 106, 0.55);
+    border-radius: 10px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    padding: 4px 16px;
+    transition: all 120ms ease-in-out;
+}
+
+.cyber-danger-btn:hover {
+    background-color: rgba(255, 61, 106, 0.85);
+    color: #10000a;
+    box-shadow: 0 0 14px rgba(255, 61, 106, 0.7);
+}
+
+.cyber-danger-btn:active {
+    background-color: #b3123f;
+}
+
+/* ---------------- process table ---------------- */
+.cyber-table-wrap {
+    background-color: transparent;
+}
+
+.cyber-tree,
+.cyber-tree text,
+treeview {
+    background-color: transparent;
+    color: rgba(217, 251, 255, 0.85);
+    font-size: 12px;
+}
+
+.cyber-tree {
+    border: none;
+}
+
+treeview:selected,
+treeview:selected:focus {
+    background-color: rgba(34, 229, 255, 0.16);
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1px rgba(34, 229, 255, 0.4);
+}
+
+treeview header button {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: rgba(168, 85, 247, 0.95);
+    border: none;
+    border-bottom: 1px solid @glass-border;
+    font-weight: bold;
+    letter-spacing: 1.5px;
+    font-size: 10px;
+    padding: 8px;
+}
+
+treeview header button:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+    color: @neon-cyan;
+}
+
+scrolledwindow {
+    background-color: transparent;
+}
+
+scrollbar {
+    background-color: transparent;
+}
+
+scrollbar slider {
+    background-color: rgba(34, 229, 255, 0.35);
+    border-radius: 8px;
+    min-width: 8px;
+    min-height: 8px;
+}
+
+scrollbar slider:hover {
+    background-color: rgba(34, 229, 255, 0.6);
+}
+
+/* ---------------- status bar ---------------- */
+.cyber-statusbar {
+    border-color: rgba(57, 255, 156, 0.15);
+}
+
+.cyber-status-text {
+    color: @neon-green;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    text-shadow: 0 0 6px rgba(57, 255, 156, 0.5);
+}

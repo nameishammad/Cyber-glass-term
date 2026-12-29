@@ -1,0 +1,9 @@
+shell=/bin/zsh
+font=Adwaita Mono
+opacity=0.80
+scale=0.70
+maximized=0
+win_w=1340
+win_h=1053
+bottom_split_pos=492
+outer_vsplit_pos=456

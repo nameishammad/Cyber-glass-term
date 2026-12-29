@@ -1,0 +1,394 @@
+#include <ctype.h>
+#include <dirent.h>
+#include <locale.h>
+#include <ncurses.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define MAX_FILES 4096
+#define MAX_PATH 1024
+
+typedef struct {
+    char name[256];
+    int is_dir;
+} FileItem;
+
+FileItem files[MAX_FILES];
+
+int file_count = 0;
+int selected = 0;
+int offset = 0;
+
+char current_path[MAX_PATH];
+
+int show_hidden = 0;
+volatile int resized = 0;
+
+WINDOW *left_win, *right_win;
+
+/* ---------------- RESIZE ---------------- */
+void handle_resize(int sig) {
+    (void)sig;
+    resized = 1;
+}
+
+/* ---------------- PATH ---------------- */
+void join_path(char *out, const char *a, const char *b) {
+    snprintf(out, MAX_PATH, "%s/%s", a, b);
+}
+
+/* ---------------- TRIM ---------------- */
+void trim_name(char *out, const char *in, int max_len) {
+    int len = strlen(in);
+
+    if (max_len <= 0) {
+        out[0] = '\0';
+        return;
+    }
+
+    if (len <= max_len) {
+        strncpy(out, in, max_len);
+        out[max_len] = '\0';
+        return;
+    }
+
+    if (max_len < 4) {
+        strncpy(out, in, max_len);
+        out[max_len] = '\0';
+        return;
+    }
+
+    strncpy(out, in, max_len - 3);
+    strcpy(out + max_len - 3, "...");
+}
+
+/* ---------------- FILE TYPE ---------------- */
+int is_image(const char *n) {
+    const char *e = strrchr(n, '.');
+    if (!e) return 0;
+    return !strcmp(e, ".png") || !strcmp(e, ".jpg") ||
+           !strcmp(e, ".jpeg") || !strcmp(e, ".webp") ||
+           !strcmp(e, ".bmp");
+}
+
+int is_video(const char *n) {
+    const char *e = strrchr(n, '.');
+    if (!e) return 0;
+    return !strcmp(e, ".mp4") || !strcmp(e, ".mkv") ||
+           !strcmp(e, ".mov") || !strcmp(e, ".avi");
+}
+
+int is_music(const char *n) {
+    const char *e = strrchr(n, '.');
+    if (!e) return 0;
+    return !strcmp(e, ".mp3") || !strcmp(e, ".wav") ||
+           !strcmp(e, ".flac") || !strcmp(e, ".aac");
+}
+
+/* ---------------- SORT ---------------- */
+int cmp_items(const void *a, const void *b) {
+    const FileItem *fa = (const FileItem *)a;
+    const FileItem *fb = (const FileItem *)b;
+
+    if (!strcmp(fa->name, "..")) return -1;
+    if (!strcmp(fb->name, "..")) return 1;
+
+    if (fa->is_dir != fb->is_dir)
+        return fb->is_dir - fa->is_dir;
+
+    return strcasecmp(fa->name, fb->name);
+}
+
+/* ---------------- LOAD DIR ---------------- */
+void load_dir(const char *path) {
+    DIR *dir = opendir(path);
+    if (!dir) return;
+
+    struct dirent *entry;
+    struct stat st;
+
+    file_count = 0;
+
+    strcpy(files[file_count].name, "..");
+    files[file_count].is_dir = 1;
+    file_count++;
+
+    while ((entry = readdir(dir)) != NULL) {
+
+        if (!strcmp(entry->d_name, "."))
+            continue;
+
+        if (!show_hidden && entry->d_name[0] == '.')
+            continue;
+
+        if (file_count >= MAX_FILES)
+            break;
+
+        char full[MAX_PATH];
+        snprintf(full, MAX_PATH, "%s/%s", path, entry->d_name);
+
+        if (stat(full, &st) == 0)
+            files[file_count].is_dir = S_ISDIR(st.st_mode);
+        else
+            files[file_count].is_dir = 0;
+
+        strncpy(files[file_count].name, entry->d_name, 255);
+        files[file_count].name[255] = '\0';
+
+        file_count++;
+    }
+
+    closedir(dir);
+    qsort(&files[1], file_count - 1, sizeof(FileItem), cmp_items);
+}
+
+/* ---------------- OPEN FILE ---------------- */
+void open_file(const char *path) {
+    if (fork() == 0) {
+        execlp("xdg-open", "xdg-open", path, NULL);
+        exit(0);
+    }
+}
+
+/* ---------------- COLORS ---------------- */
+void init_colors() {
+    start_color();
+    use_default_colors();
+
+    /* cyberpunk palette */
+    init_pair(1, COLOR_CYAN,    -1); // folders + left border
+    init_pair(2, COLOR_BLUE,    -1); // text
+    init_pair(3, COLOR_GREEN,   -1); // music
+    init_pair(4, COLOR_MAGENTA, -1); // video + right border
+    init_pair(5, COLOR_YELLOW,  -1); // images
+}
+
+/* ---------------- CYBER BORDER ---------------- */
+void draw_cyber_border(WINDOW *win, int is_left) {
+    wattron(win, COLOR_PAIR(is_left ? 1 : 4));
+
+    box(win, 0, 0);
+
+    wattroff(win, COLOR_PAIR(is_left ? 1 : 4));
+}
+
+/* ---------------- WINDOWS ---------------- */
+void recreate_windows() {
+    if (left_win) delwin(left_win);
+    if (right_win) delwin(right_win);
+
+    int h, w;
+    getmaxyx(stdscr, h, w);
+
+    int left_w = w * 70 / 100;
+
+    left_win = newwin(h - 1, left_w, 0, 0);
+    right_win = newwin(h - 1, w - left_w, 0, left_w);
+
+    clear();
+    refresh();
+}
+
+/* ---------------- DRAW LEFT ---------------- */
+void draw_left() {
+    werase(left_win);
+    draw_cyber_border(left_win, 1);
+
+    int h, w;
+    getmaxyx(left_win, h, w);
+
+    wattron(left_win, COLOR_PAIR(2));
+    mvwprintw(left_win, 1, 2, "CYBER FILES: %s", current_path);
+    wattroff(left_win, COLOR_PAIR(2));
+
+    int max_visible = h - 4;
+
+    if (selected < offset) offset = selected;
+    if (selected >= offset + max_visible)
+        offset = selected - max_visible + 1;
+
+    for (int i = 0; i < max_visible; i++) {
+        int idx = i + offset;
+        if (idx >= file_count) break;
+
+        const char *icon = "";
+        int color = 2;
+
+        if (files[idx].is_dir) {
+            icon = "";
+            color = 1;
+        } else if (is_image(files[idx].name)) {
+            icon = "";
+            color = 5;
+        } else if (is_video(files[idx].name)) {
+            icon = "󰕧";
+            color = 4;
+        } else if (is_music(files[idx].name)) {
+            icon = "󰎈";
+            color = 3;
+        }
+
+        char shown[256];
+        trim_name(shown, files[idx].name, w - 10);
+
+        if (idx == selected)
+            wattron(left_win, A_REVERSE);
+
+        wattron(left_win, COLOR_PAIR(color));
+        mvwprintw(left_win, i + 3, 2, "%s %s", icon, shown);
+        wattroff(left_win, COLOR_PAIR(color));
+
+        if (idx == selected)
+            wattroff(left_win, A_REVERSE);
+    }
+
+    wrefresh(left_win);
+}
+
+/* ---------------- DRAW RIGHT ---------------- */
+void draw_right() {
+    werase(right_win);
+    draw_cyber_border(right_win, 0);
+
+    int h, w;
+    getmaxyx(right_win, h, w);
+
+    wattron(right_win, COLOR_PAIR(4));
+    mvwprintw(right_win, 1, 2, "NEON INFO PANEL");
+    wattroff(right_win, COLOR_PAIR(4));
+
+    char p[256];
+    trim_name(p, current_path, w - 5);
+
+    wattron(right_win, COLOR_PAIR(2));
+    mvwprintw(right_win, 3, 2, "%s", p);
+    wattroff(right_win, COLOR_PAIR(2));
+
+    wattron(right_win, COLOR_PAIR(1));
+    mvwprintw(right_win, 5, 2, "FILES: %d", file_count);
+    wattroff(right_win, COLOR_PAIR(1));
+
+    if (file_count > 0) {
+        char n[256];
+        int safe = w - 20;
+        if (safe < 5) safe = 5;
+
+        trim_name(n, files[selected].name, safe);
+
+        wattron(right_win, COLOR_PAIR(5));
+        mvwprintw(right_win, 7, 2, "SELECTED: %s", n);
+        wattroff(right_win, COLOR_PAIR(5));
+    }
+
+    wattron(right_win, COLOR_PAIR(3));
+    mvwprintw(right_win, h - 2, 2,
+              "HIDDEN MODE: %s (Ctrl+H)",
+              show_hidden ? "ON" : "OFF");
+    wattroff(right_win, COLOR_PAIR(3));
+
+    wrefresh(right_win);
+}
+
+/* ---------------- OPEN ---------------- */
+void open_selected() {
+    char path[MAX_PATH];
+
+    if (!strcmp(files[selected].name, "..")) {
+        chdir("..");
+        getcwd(current_path, sizeof(current_path));
+        load_dir(current_path);
+        selected = 0;
+        offset = 0;
+        return;
+    }
+
+    join_path(path, current_path, files[selected].name);
+
+    if (files[selected].is_dir) {
+        if (chdir(path) == 0) {
+            getcwd(current_path, sizeof(current_path));
+            load_dir(current_path);
+            selected = 0;
+            offset = 0;
+        }
+    } else {
+        open_file(path);
+    }
+}
+
+/* ---------------- MAIN ---------------- */
+int main() {
+    setlocale(LC_ALL, "");
+
+    initscr();
+    noecho();
+    cbreak();
+    keypad(stdscr, TRUE);
+    curs_set(0);
+
+    signal(SIGWINCH, handle_resize);
+
+    init_colors();
+
+    getcwd(current_path, sizeof(current_path));
+    load_dir(current_path);
+
+    recreate_windows();
+
+    while (1) {
+
+        if (resized) {
+            resized = 0;
+            endwin();
+            refresh();
+            recreate_windows();
+        }
+
+        draw_left();
+        draw_right();
+
+        int ch = getch();
+
+        switch (ch) {
+
+        case 'q':
+            endwin();
+            return 0;
+
+        case KEY_UP:
+            selected = (selected - 1 + file_count) % file_count;
+            break;
+
+        case KEY_DOWN:
+            selected = (selected + 1) % file_count;
+            break;
+
+        case 10:
+            open_selected();
+            break;
+
+        case 8:
+            show_hidden = !show_hidden;
+            load_dir(current_path);
+            selected = 0;
+            offset = 0;
+            break;
+
+        case KEY_BACKSPACE:
+        case 127:
+            chdir("..");
+            getcwd(current_path, sizeof(current_path));
+            load_dir(current_path);
+            selected = 0;
+            offset = 0;
+            break;
+        }
+    }
+
+    endwin();
+    return 0;
+}
